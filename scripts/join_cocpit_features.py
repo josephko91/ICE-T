@@ -59,6 +59,7 @@ from scripts.compare_derived_feature_versions import (
     load_campaign_version,
 )
 from scripts.log_paths import timestamp as _run_timestamp, update_latest
+from scripts.tier_io import read_tier
 
 # Columns pulled from the normalized COCPIT frame (post _normalize_columns +
 # _add_equiv_d_microns -- see compare_derived_feature_versions.py). Only
@@ -203,7 +204,7 @@ def main() -> None:
         ("L2", args.l2, args.l2_out),
     ]:
         print(f"\nLoading {tier_name} from {in_path} ...")
-        tier = pd.read_parquet(in_path)
+        tier = read_tier(in_path)  # env-only: _cocpit outputs carry no embeddings
         print(f"  {len(tier):,} rows, {tier['Campaign'].nunique()} campaigns")
 
         print(f"Joining COCPIT features onto {tier_name} ...")

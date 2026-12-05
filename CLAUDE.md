@@ -24,11 +24,17 @@ fabricating time resolution the data didn't have).
 | Tier | File | Definition |
 |------|------|------------|
 | L0 | `data/out/combined_env_data_L0.parquet` | Every whole second where *any* instrument in a campaign reported *anything* (union of all instrument timestamps) |
-| L1 | `data/out/combined_env_data_L1.parquet` | One row per CPI particle image, joined to its exact-second L0 env record (`cpi_filename` column identifies the source image; multiple images sharing a second each get their own row with duplicated env data) |
-| L2 | `data/out/combined_env_data_L2.parquet` | L1 filtered to rows with every core variable present (`Tair_C, P_hPa, Si, qv, Lat, Lon, Alt_m`) |
+| L1 | `data/out/combined_env_data_L1.parquet` | One row per CPI particle image, joined to its exact-second L0 env record (`cpi_filename` column identifies the source image; multiple images sharing a second each get their own row with duplicated env data). Also carries `campaign_file_id` and the SSL-model-v3 embeddings `cls_features` (384-d) / `head_features` (64-d) as float32 fixed-size lists (since 2026-12-04; ~5.0 GB) |
+| L2 | `data/out/combined_env_data_L2.parquet` | L1 filtered to rows with every core variable present (`Tair_C, P_hPa, Si, qv, Lat, Lon, Alt_m`); same embedding columns (~3.1 GB) |
 
 Built by `scripts/build_data_tiers.py` (L1/L2 derived from L0 + `parsers/cpi_timestamps.py`,
-joined per campaign to avoid cross-campaign timestamp collisions).
+joined per campaign to avoid cross-campaign timestamp collisions; embeddings streamed in from
+`data/raw/SSL-Model-v3/cpi3m_campaign_cls_head_features_compressed.parquet`, joined on
+(CPI campaign, filename), bit-identical to the archive; `--no-embeddings` gives the old env-only tiers).
+
+**Never bare `pd.read_parquet()` L1/L2** — that loads 3-5 GB of vectors. Use
+`scripts/tier_io.py::read_tier(path)` (env columns only by default) or pass `columns=`.
+Peak RSS of the build ~6.3 GB; needs ~10 GB free disk. The `_cocpit` files stay env+COCPIT (no embeddings).
 
 ## Key files
 
@@ -43,6 +49,8 @@ joined per campaign to avoid cross-campaign timestamp collisions).
 | `data/out/combined_env_data_L1.parquet` / `_L2.parquet` | L1/L2 outputs (gitignored) — see "Data tiers" |
 | `scripts/build_data_tiers.py` | Builds the L1/L2 parquets from L0; writes `logs/build_data_tiers/<timestamp>/tier_summary.csv` |
 | `parsers/cpi_timestamps.py` | Canonical loader for `data/raw/cpi_embeddings_timestamps.csv` (CPI particle-image timestamps); normalizes campaign names and known UTC-offset bugs (e.g. MC3E) |
+| `scripts/tier_io.py` | `read_tier()` / `EMBEDDING_COLS`: reads L1/L2 without the embedding columns unless `with_embeddings=True` |
+| `scripts/validate_tier_embeddings.py` | Validates L1/L2 embeddings against an independent env rebuild and the raw archive (schema, keys, bit-exact checksums); writes `logs/validate_tier_embeddings/<ts>/` |
 | `scripts/diagnose_cpi_fusion.py` | Cross-references CPI image timestamps against the L0 parquet (exact-second match); writes `logs/cpi_fusion/<timestamp>/cpi_fusion_report.txt` |
 | `scripts/diagnose_turbulence_coverage.py` | Per-campaign coverage + per-EDR-family histograms for the wind/EDR columns (see "Standard output schema" above); writes `logs/diagnose_turbulence_coverage/<timestamp>/` |
 | `scripts/log_paths.py` | Shared helper: every diagnostic script writes to `<logs\|figs>/<script>/<timestamp>/` and refreshes a `latest` symlink — see "Logs & figs layout" below |
@@ -202,6 +210,7 @@ run) and refreshes a `<script>/latest` symlink, via the shared helper in
 | `scripts/diagnose_qc3_merge_granularity.py` | `logs/qc3_merge_granularity/<ts>/` | `figs/qc3_merge_granularity/<ts>/` |
 | `scripts/analyze_crystal_diversity.py` | `logs/analyze_crystal_diversity/<ts>/` | `figs/analyze_crystal_diversity/<ts>/` |
 | `scripts/build_data_tiers.py` | `logs/build_data_tiers/<ts>/` (tier_summary.csv) | — |
+| `scripts/validate_tier_embeddings.py` | `logs/validate_tier_embeddings/<ts>/` (validation_report.md, checks.csv, per-campaign CSVs) | — |
 | `scripts/diagnose_data_tiers.py` | `logs/diagnose_data_tiers/<ts>/` (row counts + variable coverage CSVs) | `figs/diagnose_data_tiers/<ts>/` (funnel + coverage heatmap) |
 | `scripts/analyze_data_tiers.py` | `logs/analyze_data_tiers/<ts>/` (descriptive stats + L2 embedding/env correlation CSVs) | `figs/analyze_data_tiers/<ts>/` (distributions, embedding PCA scatter/correlation plots) |
 | `scripts/analyze_campaign_breakdown.py` | `logs/analyze_campaign_breakdown/<ts>/` (row counts/share, completeness, funnel retention, date ranges) | `figs/analyze_campaign_breakdown/<ts>/` (row-count bars, funnel retention, completeness heatmaps, date-coverage timeline) |

@@ -47,6 +47,7 @@ sys.path.insert(0, str(ROOT))
 
 from parsers.cpi_timestamps import load_cpi_embeddings_timestamps
 from scripts.log_paths import timestamp as _run_timestamp, update_latest
+from scripts.tier_io import read_tier
 
 # Core "complete record" columns -- mirrors build_data_tiers.py's CORE_COLS.
 CORE_COLS = ["Tair_C", "P_hPa", "Si", "qv", "Lat", "Lon", "Alt_m"]
@@ -207,9 +208,9 @@ def main() -> None:
     print(f"Loading L0 from {args.l0} ...")
     l0 = pd.read_parquet(args.l0)
     print(f"Loading L1 from {args.l1} ...")
-    l1 = pd.read_parquet(args.l1)
+    l1 = read_tier(args.l1)
     print(f"Loading L2 from {args.l2} ...")
-    l2 = pd.read_parquet(args.l2)
+    l2 = read_tier(args.l2)
     tiers = {"L0": l0, "L1": l1, "L2": l2}
     print(f"  L0: {len(l0):,}  L1: {len(l1):,}  L2: {len(l2):,}\n")
 

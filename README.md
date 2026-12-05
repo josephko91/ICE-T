@@ -10,8 +10,10 @@ vapor (qv), and temperature vs. altitude — joined exact-second to CPI
 | Tier | Definition |
 |------|------------|
 | L0 | Every whole second where *any* instrument in a campaign reported *anything* (union of all instrument timestamps) |
-| L1 | One row per CPI particle image, joined to its exact-second L0 environmental record |
-| L2 | L1 filtered to rows with every core variable present (`Tair_C, P_hPa, Si, qv, Lat, Lon, Alt_m`) |
+| L1 | One row per CPI particle image, joined to its exact-second L0 environmental record, plus the image's original `cpi_filename`, `campaign_file_id`, and SSL-model-v3 CPI embeddings (`cls_features` 384-d, `head_features` 64-d, float32) |
+| L2 | L1 filtered to rows with every core variable present (`Tair_C, P_hPa, Si, qv, Lat, Lon, Alt_m`); same embedding columns |
+
+L1/L2 are large (~5.0 / ~3.1 GB) because of the embeddings; read them with `scripts/tier_io.py::read_tier` (env columns only by default) rather than a bare `pd.read_parquet`.
 
 Every cross-instrument merge is an **exact-second join** (round half-up to the
 nearest second, outer merge) — never a nearest-neighbor/tolerance match. A

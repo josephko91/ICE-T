@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.log_paths import timestamp as _run_timestamp, update_latest  # noqa: E402
+from scripts.tier_io import read_tier  # noqa: E402
 
 CORE_COLS = ["Tair_C", "P_hPa", "Si", "qv", "Lat", "Lon", "Alt_m"]
 
@@ -57,7 +58,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def _tier_stats(path: Path) -> dict:
-    df = pd.read_parquet(path)
+    df = read_tier(path)
     return {
         "rows": len(df),
         "cols": df.shape[1],

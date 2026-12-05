@@ -18,6 +18,19 @@ for per-investigation root-cause writeups.
 
 ---
 
+## 2026-12-04 — CPI embeddings and `campaign_file_id` added to L1/L2
+
+**See:** `docs/reports/2026-12-04-embeddings-in-tiers-validation.md`.
+**Campaigns:** 15. **Rows:** unchanged (L0 4,572,601, L1 2,997,443, L2 1,828,034). Env column values bit-identical.
+**Schema (L1/L2 only):** +3 columns — `campaign_file_id` (string, `<CPI campaign>/<filename>`),
+`cls_features` (fixed_size_list<float32>[384]), `head_features` (fixed_size_list<float32>[64]).
+`cpi_filename` unchanged (original CPI image filename; not unique across campaigns on its own, 52 collisions).
+File sizes: L1 29 MB → 4.99 GB, L2 21 MB → 3.07 GB (zstd; fp32 vectors barely compress).
+Vectors are bit-identical to the raw SSL-model-v3 archive; every L1 row matched an embedding (1:1).
+`_cocpit` files stay embedding-free (79 columns: gain `campaign_file_id`).
+
+---
+
 ## 2026-10-09 — One Murphy & Koop e_s basis for every Si path; exact ppmv→q_v; QC5 definition fix
 
 **See:** `docs/decisions/2026-10-09-si-bound-and-thermo-basis.md`,

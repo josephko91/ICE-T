@@ -77,6 +77,7 @@ from scripts.analyze_data_tiers import (
     CORE_COLS, CAMPAIGN_ORDER, COLORS, STYLE, RNG_SEED, EMBEDDINGS_PATH,
 )
 from scripts.log_paths import timestamp as _run_timestamp, update_latest
+from scripts.tier_io import read_tier
 
 import sklearn
 import umap
@@ -493,7 +494,7 @@ def main() -> None:
     args.figs.mkdir(parents=True, exist_ok=True)
 
     print(f"Loading L2 from {args.l2} ...")
-    l2 = pd.read_parquet(args.l2)
+    l2 = read_tier(args.l2)  # env-only; embeddings joined by load_l2_embeddings
     print(f"  L2: {len(l2):,} rows")
 
     print(f"Loading '{EMBEDDING_COL}' embeddings ...")

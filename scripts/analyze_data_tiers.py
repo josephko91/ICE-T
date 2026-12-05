@@ -68,6 +68,7 @@ sys.path.insert(0, str(ROOT))
 
 from parsers.cpi_timestamps import CPI_TO_ENV_CAMPAIGN
 from scripts.log_paths import timestamp as _run_timestamp, update_latest
+from scripts.tier_io import read_tier
 
 ENV_TO_CPI_CAMPAIGN = {v: k for k, v in CPI_TO_ENV_CAMPAIGN.items()}
 
@@ -207,7 +208,11 @@ EMBEDDING_COLUMNS = ["head_features", "cls_features"]  # 64-dim and 384-dim, res
 
 
 def load_l2_embeddings(l2: pd.DataFrame, embeddings_path: Path, embedding_col: str) -> pd.DataFrame:
-    """Join L2's (Campaign, cpi_filename) against the embeddings archive's
+    """Note: since 2026-12-04 the L1/L2 parquets also carry these vectors
+    natively (`cls_features`/`head_features`); this raw-archive join remains
+    for callers that hold an env-only frame and want one vector column.
+
+    Join L2's (Campaign, cpi_filename) against the embeddings archive's
     (campaign, filename), returning a frame with one row per L2 record plus
     a single embedding column (`embedding_col`, a numpy array per row).
 
@@ -530,7 +535,7 @@ def main() -> None:
     tiers = {}
     for name, path in [("L0", args.l0), ("L1", args.l1), ("L2", args.l2)]:
         print(f"Loading {name} from {path} ...")
-        tiers[name] = pd.read_parquet(path)
+        tiers[name] = read_tier(path) if name != "L0" else pd.read_parquet(path)  # env-only: skip embeddings
         print(f"  {name}: {len(tiers[name]):,} rows")
 
     for name, df in tiers.items():
