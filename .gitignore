@@ -12,8 +12,13 @@ logs/*
 *.DS_Store
 figs/*
 !figs/README.md
+
+# Don't include manuscript relevant files
+manuscript/
+
 # Reference PDFs (papers, meeting notes, archive downloads) — keep local, not in history
 *.pdf
+
 # do not include latex files
 latex/*
 
