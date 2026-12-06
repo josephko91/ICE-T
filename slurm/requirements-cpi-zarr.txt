@@ -1,0 +1,11 @@
+# Environment for scripts/build_cpi_zarr.py and scripts/validate_cpi_zarr.py on the HPC.
+#   python -m venv ~/cpi-zarr && source ~/cpi-zarr/bin/activate && pip install -r slurm/requirements-cpi-zarr.txt
+# Tested on macOS with: zarr 2.18.7, numcodecs 0.15.2, numpy 2.5.5, pandas 3.1.2, pyarrow 26.0.1, Pillow 12.2/13.0
+# (identical recipe output on both Pillow versions for the 10 ARM test images).
+# zarr MUST stay <3: the store is written in the zarr v2 format for legacy compatibility.
+numpy
+pandas
+pyarrow
+Pillow
+zarr>=2.18,<3
+numcodecs>=0.12,<0.16
