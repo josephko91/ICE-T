@@ -20,6 +20,8 @@ same `campaign_file_id`, so any parquet row can be joined to its pixels.
 - **Compression: Delta('u1') filter + Zstd(10)**, chunks `(64,256,256)`. Measured (zarr 2.18.7 / numcodecs 0.15.2, 10 ARM images):
   6.7 KB/img -> **~22 GB** total (raw 209.7 GB). Plain Zstd(10) 8.9 KB/img -> ~29 GB (faster random reads);
   Delta+LZMA 16.6 GB (slow decode). Blosc-lz4 (zarr default) is bad here: 52.6 GB. Estimates are +-30% (ARM-only sample).
+  **Actual (2026-12-06 full build): 12.62 KB/img -> 41.37 GB**; ARM is among the most compressible campaigns, see
+  `docs/reports/2026-12-06-cpi-image-zarr-build.md`.
 - **Build on HPC, single node first** (all cores, process pool); SLURM array only if the trial shows I/O-bound or walltime-bound.
   CPU cost measured 9.5 ms/img (4.5 decode + 4.9 resize/L + 0.16 encode) = ~8.4 CPU-hours total; ~405 GB of PNG to read.
 
