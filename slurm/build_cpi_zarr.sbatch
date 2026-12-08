@@ -23,7 +23,7 @@ set -euo pipefail
 REPO=${REPO:-$HOME/ICE-T}                                     # checkout of this repo on the cluster
 KEYS=${KEYS:-$REPO/data/out/cpi_keys.parquet}                          # from scripts/export_cpi_keys.py
 IMG_ROOT=${IMG_ROOT:-/home/vanessa/hulk/cocpit/cpi_data/campaigns}
-OUT=${OUT:-/home/jko/cpi_zarr/cpi_gray256_v1.4.0.zarr}   # build target (persistent FS; full store is 41.4 GB)
+OUT=${OUT:-$REPO/data/cpi_zarr/cpi_gray256_v1.4.0.zarr}   # build target (gitignored data/; full store is 41.4 GB)
 EXTRA_ARGS=${EXTRA_ARGS:-}                                    # e.g. "--trial 20000" for the trial run
 # conda/venv with: python>=3.10, numpy, pandas, pyarrow, Pillow, zarr<3, numcodecs, tabulate not needed
 set +u                              # conda's activate scripts reference unset variables

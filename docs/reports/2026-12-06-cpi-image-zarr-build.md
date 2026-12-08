@@ -12,9 +12,9 @@ from 10 ARM images (see §3).
 
 | What | Path (cluster `xcite`) |
 |---|---|
-| Store | `/home/jko/cpi_zarr/cpi_gray256_v1.4.0.zarr` (50,006 chunk files) |
-| Build progress, summaries, manifest | `/home/jko/cpi_zarr/cpi_gray256_v1.4.0.zarr.progress/` |
-| Key-to-row index | `/home/jko/cpi_zarr/cpi_gray256_v1.4.0.zarr/image_index.parquet` (43.8 MB) |
+| Store | `data/cpi_zarr/cpi_gray256_v1.4.0.zarr` (50,006 chunk files; built at `/home/jko/cpi_zarr/`, moved into the repo's gitignored `data/` on 2026-12-08) |
+| Build progress, summaries, manifest | `data/cpi_zarr/cpi_gray256_v1.4.0.zarr.progress/` |
+| Key-to-row index | `data/cpi_zarr/cpi_gray256_v1.4.0.zarr/image_index.parquet` (43.8 MB) |
 | Validation report | `logs/validate_cpi_zarr/20261206_234604/validation_report.md` |
 | Job logs | `logs/slurm/cpi_zarr_23501.out` (trial), `logs/slurm/cpi_zarr_23504.out` (full) |
 | Source PNGs | `/home/vanessa/hulk/cocpit/cpi_data/campaigns/<CAMPAIGN>/single_imgs_v1.4.0` |
@@ -128,7 +128,21 @@ it is informational only.
   mean of 0.3318. Per campaign it ranges from 0.255 (ICE_L) to 0.544 (ISDAC). The model's constants
   come from its own training set, so this is not a failure.
 
-## 6. Remaining steps
+## 6. Zip for Zenodo (2026-12-08)
+
+Zenodo allows at most 100 files per record, so the store was packed into one uncompressed zip:
+`data/cpi_zarr/cpi_gray256_v1.4.0.zarr.zip`, 41,438,480,652 bytes, MD5
+`4f56d90b4f9bdf9004c67a885a4dab55` (in `.zip.md5` next to it). It holds the store's 50,083
+files unchanged, keys at the zip root, so zarr v2 opens the `.zip` path directly as a `ZipStore`
+(`zarr.open_group(...zip)` or `CpiImageStore(...zip)`). Built in 218 s with Python `zipfile`
+(`ZIP_STORED`, Zip64) on the login node.
+
+**Checked against the store:** same file list and sizes; every member stored uncompressed; CRC
+check over every byte OK; attributes, `campaign_file_id`, `archive_row` and `valid` identical;
+500 random images and the last row identical. A dataset `README.md` for the Zenodo record sits
+next to the zip. Logs: `logs/zip_cpi_zarr/`.
+
+## 7. Remaining steps
 
 1. ~~Laptop tier check.~~ **Done 2026-12-07:** with the `.progress/` folder and `image_index.parquet`
    copied to the laptop (`data/out/cpi_zarr/`), `python scripts/validate_cpi_zarr.py --index-only`
@@ -136,8 +150,8 @@ it is informational only.
    distinct L2 keys have pixels in the store (0 absent). Laptop log:
    `logs/validate_cpi_zarr/20261207_165858/`. (It was skipped on the cluster with `--no-tiers`,
    because L1/L2 are not there.)
-2. Keep the store on `xcite:/home/jko/cpi_zarr/`. Read it with `scripts/cpi_images.py::CpiImageStore`
+2. Keep the store on xcite in `~/ICE-T/data/cpi_zarr/`. Read it with `scripts/cpi_images.py::CpiImageStore`
    (zarr<3).
 3. Optional: recompute embeddings for a sample with the SSL checkpoint, to confirm that the v1.4.0
    PNGs are the images the model was trained on.
-4. Delete the trial store `/home/jko/cpi_zarr_trial/` (252 MB) once the user confirms.
+4. ~~Delete the trial store.~~ **Done 2026-12-08:** `/home/jko/cpi_zarr_trial/` (252 MB, 20,000 images) removed.
