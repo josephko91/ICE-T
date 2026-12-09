@@ -22,7 +22,8 @@ not a borrowed value from a different second.
 
 An additional pair of tiers (`L1_cocpit`, `L2_cocpit`) left-joins particle
 size, geometry, and habit-classification features from a separate COCPIT
-model output onto L1/L2 by `cpi_filename`. Producing these requires access
+model output onto L1/L2 by `cpi_filename`; they keep `campaign_file_id` and the
+embedding columns. Producing these requires access
 to the external COCPIT feature database (see `scripts/join_cocpit_features.py`)
 and is not part of the core pipeline run.
 

@@ -4,7 +4,9 @@ Join COCPIT Particle Size/Geometric Features into L1/L2
 =========================================================
 Joins per-particle size (microns), geometric-shape, and habit-classification
 features from the external COCPIT vgg16 derived-feature database into this
-pipeline's L1/L2 tiers, keyed on the exact filename match already
+pipeline's L1/L2 tiers (which carry `campaign_file_id` and the SSL-model-v3
+`cls_features`/`head_features` embeddings; the outputs keep all of them, with
+the COCPIT columns inserted before the embeddings), keyed on the exact filename match already
 established between `cpi_filename` (this pipeline) and COCPIT's own
 `filename` column -- both are the same underlying CPI-archive naming
 convention (see `parsers/cpi_timestamps.py`).
@@ -29,6 +31,13 @@ match-rate coverage is measurable rather than silently dropping unmatched
 rows -- directly answers "does every available record have corresponding
 size/geometric features."
 
+The embeddings are never loaded as pandas objects: the env + COCPIT frame is
+joined in memory, then the embedding columns are streamed from the input tier
+in row-order batches and appended while writing (output goes to `<name>.tmp`
+and is renamed only on success). The left join must preserve the tier's rows
+1:1 and in order (the script raises otherwise), which is what makes the
+positional append of embeddings valid.
+
 Outputs:
   data/out/combined_env_data_L1_cocpit.parquet
   data/out/combined_env_data_L2_cocpit.parquet
@@ -44,10 +53,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -59,7 +71,7 @@ from scripts.compare_derived_feature_versions import (
     load_campaign_version,
 )
 from scripts.log_paths import timestamp as _run_timestamp, update_latest
-from scripts.tier_io import read_tier
+from scripts.tier_io import EMBEDDING_COLS, read_tier
 
 # Columns pulled from the normalized COCPIT frame (post _normalize_columns +
 # _add_equiv_d_microns -- see compare_derived_feature_versions.py). Only
@@ -101,6 +113,9 @@ def _parse_args() -> argparse.Namespace:
                    default=ROOT / "data" / "out" / "combined_env_data_L2_cocpit.parquet")
     p.add_argument("--out", type=Path,
                    default=ROOT / "logs" / "join_cocpit_features" / ts)
+    p.add_argument("--batch-rows", type=int, default=100_000,
+                   help="Rows per streamed batch when attaching embeddings "
+                        "(default 100000; lower to reduce peak memory)")
     p.add_argument("--campaigns", nargs="+", default=None,
                    help="COCPIT-style campaign keys to restrict to (e.g. ARM "
                         "ISDAC); default: every campaign found in --version")
@@ -141,6 +156,44 @@ def join_tier(tier: pd.DataFrame, cocpit: pd.DataFrame) -> pd.DataFrame:
         how="left",
     )
     return merged
+
+
+def write_with_embeddings(joined: pd.DataFrame, tier_path: Path, out_path: Path,
+                          batch_rows: int) -> None:
+    """Write `joined` (env + COCPIT columns, same rows/order as `tier_path`) to
+    `out_path` with the tier's embedding columns appended as the last columns.
+
+    Embeddings are streamed from `tier_path` in file order, so they are never
+    materialized as pandas objects. Written to `<out>.tmp` then renamed, so a
+    failed run never leaves a truncated file or clobbers the previous output.
+    """
+    tier_schema = pq.read_schema(tier_path)
+    emb_fields = [tier_schema.field(c) for c in EMBEDDING_COLS]
+    env_schema = pa.Schema.from_pandas(joined, preserve_index=False)
+    full_schema = pa.schema(list(env_schema) + emb_fields, metadata=env_schema.metadata)
+
+    tmp = out_path.with_name(out_path.name + ".tmp")
+    writer = pq.ParquetWriter(tmp, full_schema, compression="zstd")
+    n = 0
+    try:
+        pf = pq.ParquetFile(tier_path)
+        for batch in pf.iter_batches(batch_size=batch_rows, columns=EMBEDDING_COLS):
+            chunk = pa.Table.from_pandas(joined.iloc[n:n + batch.num_rows],
+                                         schema=env_schema, preserve_index=False)
+            for field in emb_fields:
+                col = batch.column(batch.schema.get_field_index(field.name))
+                chunk = chunk.append_column(field, col.cast(field.type))
+            writer.write_table(chunk)
+            n += batch.num_rows
+    except BaseException:
+        writer.close()
+        tmp.unlink(missing_ok=True)
+        raise
+    writer.close()
+    if n != len(joined):
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"wrote {n:,} rows, expected {len(joined):,}")
+    os.replace(tmp, out_path)
 
 
 def match_coverage(tier_name: str, tier: pd.DataFrame, joined: pd.DataFrame,
@@ -204,13 +257,19 @@ def main() -> None:
         ("L2", args.l2, args.l2_out),
     ]:
         print(f"\nLoading {tier_name} from {in_path} ...")
-        tier = read_tier(in_path)  # env-only: _cocpit outputs carry no embeddings
+        tier = read_tier(in_path)  # env columns only; embeddings are streamed at write time
         print(f"  {len(tier):,} rows, {tier['Campaign'].nunique()} campaigns")
 
         print(f"Joining COCPIT features onto {tier_name} ...")
         joined = join_tier(tier, cocpit)
-        joined.to_parquet(out_path, index=False)
-        print(f"  Saved {out_path} ({len(joined):,} rows, {len(joined.columns)} columns)")
+        if len(joined) != len(tier) or not joined["cpi_filename"].equals(tier["cpi_filename"]):
+            raise RuntimeError(
+                f"{tier_name}: COCPIT join changed the row set/order "
+                f"({len(tier):,} -> {len(joined):,}); duplicate (cpi_filename, "
+                f"Campaign) keys in COCPIT? Cannot attach embeddings positionally.")
+        write_with_embeddings(joined, in_path, out_path, args.batch_rows)
+        print(f"  Saved {out_path} ({len(joined):,} rows, "
+              f"{len(joined.columns) + len(EMBEDDING_COLS)} columns incl. embeddings)")
 
         cov = match_coverage(tier_name, tier, joined, cocpit)
         coverage_frames.append(cov)

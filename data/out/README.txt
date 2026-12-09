@@ -41,13 +41,16 @@ combined_env_data_L2.parquet
     embeddings. ~3.1 GB.
 
 combined_env_data_L1_cocpit.parquet
-    L1 environmental columns plus campaign_file_id and the COCPIT v1.4.0
-    particle features (size, geometry, habit classification), matched on
-    cpi_filename. About 30% of rows have a matched feature row; the rest are
-    NaN in the feature columns. No embedding columns.
+    L1 (2,997,443 rows, same rows and order) plus the COCPIT v1.4.0 particle
+    features (size, geometry, habit classification), matched on cpi_filename.
+    About 30% of rows have a matched feature row; the rest are NaN in the
+    feature columns. Carries campaign_file_id and the cls_features /
+    head_features embeddings (the last two columns), identical to L1. ~5.1 GB:
+    read only the columns you need.
 
 combined_env_data_L2_cocpit.parquet
-    The same COCPIT features for the L2 rows.
+    The same COCPIT features and embedding columns for the L2 rows
+    (1,828,034 rows). ~3.1 GB.
 
 cpi_gray256_v1.4.0.zarr.zip
     CPI image store: all 3,200,351 CPI particle images from the 12 CPI

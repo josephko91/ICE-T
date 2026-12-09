@@ -34,7 +34,7 @@ joined per campaign to avoid cross-campaign timestamp collisions; embeddings str
 
 **Never bare `pd.read_parquet()` L1/L2** — that loads 3-5 GB of vectors. Use
 `scripts/tier_io.py::read_tier(path)` (env columns only by default) or pass `columns=`.
-Peak RSS of the build ~6.3 GB; needs ~10 GB free disk. The `_cocpit` files stay env+COCPIT (no embeddings).
+Peak RSS of the build ~6.3 GB; needs ~10 GB free disk. The `_cocpit` files (env + COCPIT features) carry `campaign_file_id` and the same embeddings too, streamed in by `scripts/join_cocpit_features.py` — also use `read_tier()` / `columns=`.
 
 ## Key files
 
@@ -238,8 +238,9 @@ add no column to any tier.
 `scripts/join_cocpit_features.py` is the exception: it DOES join COCPIT
 v1.4.0's particle size/geometric/habit features onto L1/L2 via
 `cpi_filename`, but writes to new files
-(`data/out/combined_env_data_L1_cocpit.parquet`/`_L2_cocpit.parquet`)
-rather than the canonical L1/L2 parquets, since it depends on the same
+(`data/out/combined_env_data_L1_cocpit.parquet`/`_L2_cocpit.parquet`, which
+keep `campaign_file_id` + the `cls_features`/`head_features` embeddings as the
+last columns) rather than the canonical L1/L2 parquets, since it depends on the same
 external, non-portable COCPIT path — see
 `docs/reports/2026-08-29-cocpit-particle-feature-join.md` for coverage
 results (overall ~30% of L1/L2 rows have a matched COCPIT feature row;

@@ -18,6 +18,17 @@ for per-investigation root-cause writeups.
 
 ---
 
+## 2026-12-09 — `_cocpit` tiers now carry `campaign_file_id` and embeddings
+
+**Campaigns:** 15. **Rows:** unchanged (L1_cocpit 2,997,443, L2_cocpit 1,828,034). Env/COCPIT values unchanged.
+**Schema (`_cocpit` files only):** +3 columns — `campaign_file_id`, `cls_features`, `head_features`
+(same types as L1/L2). Reverses the 2026-12-04 note that `_cocpit` files stay embedding-free;
+that was a scoping oversight, not a decision — they had simply not been rebuilt since 2026-10-09.
+`scripts/join_cocpit_features.py` now streams the embeddings from L1/L2 while writing (never
+materialized in pandas) and raises if the COCPIT left-join changes the tier's row set/order.
+
+---
+
 ## 2026-12-04 — CPI embeddings and `campaign_file_id` added to L1/L2
 
 **See:** `docs/reports/2026-12-04-embeddings-in-tiers-validation.md`.
@@ -27,7 +38,7 @@ for per-investigation root-cause writeups.
 `cpi_filename` unchanged (original CPI image filename; not unique across campaigns on its own, 52 collisions).
 File sizes: L1 29 MB → 4.99 GB, L2 21 MB → 3.07 GB (zstd; fp32 vectors barely compress).
 Vectors are bit-identical to the raw SSL-model-v3 archive; every L1 row matched an embedding (1:1).
-`_cocpit` files stay embedding-free (79 columns: gain `campaign_file_id`).
+`_cocpit` files stayed embedding-free at this point (superseded by the 2026-12-09 entry above).
 
 ---
 
